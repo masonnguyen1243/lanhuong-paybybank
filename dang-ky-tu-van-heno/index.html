@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HENO — Giải Pháp Tài Chính Số & Quản Trị Dòng Tiền</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --heno-red: #C10001;
+      --heno-red-dark: #8F0001;
+      --tingee-red: #E12A41;
+      --tingee-red-dark: #B51B2E;
+      --finone-green: #094829;
+      --finone-green-dark: #052B18;
+      --finone-gold: #C09D0F;
+      --text-dark: #111827;
+      --text-muted: #4B5563;
+      --border-light: #E5E7EB;
+      --bg-page: #F3F4F6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-dark);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    /* Mobile-First Wrapper (tối ưu trên điện thoại khi quét QR, căn giữa gọn trên Desktop) */
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      background-color: #FFFFFF;
+      min-height: 100vh;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.06);
+      overflow-x: hidden;
+    }
+
+    /* HEADER */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-light);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo-img-header {
+      height: 32px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .hotline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--heno-red);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(193, 0, 1, 0.25);
+      transition: transform 0.2s;
+    }
+
+    .hotline-pill:active {
+      transform: scale(0.97);
+    }
+
+    /* HERO & QUICK SELECTOR */
+    .hero {
+      padding: 28px 18px 24px;
+      background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 100%);
+      text-align: center;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: #FEE2E2;
+      color: var(--heno-red);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.28;
+      margin-bottom: 8px;
+      color: var(--text-dark);
+    }
+
+    .hero h1 span {
+      color: var(--heno-red);
+    }
+
+    .hero p {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-bottom: 22px;
+    }
+
+    /* 3 THẺ CHỌN NHANH */
+    .selector-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: left;
+    }
+
+    .selector-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      text-decoration: none;
+      border: 1.5px solid var(--border-light);
+      background: #FFFFFF;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .selector-card:active {
+      transform: scale(0.98);
+    }
+
+    .selector-card.card-loa {
+      border-left: 5px solid var(--heno-red);
+    }
+
+    .selector-card.card-finone {
+      border-left: 5px solid var(--finone-green);
+    }
+
+    .selector-card.card-api {
+      border-left: 5px solid var(--tingee-red);
+    }
+
+    .selector-info .tag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .card-loa .tag { color: var(--heno-red); }
+    .card-finone .tag { color: var(--finone-green); }
+    .card-api .tag { color: var(--tingee-red); }
+
+    .selector-info h2 {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--text-dark);
+      margin-bottom: 2px;
+    }
+
+    .selector-info span.sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .selector-arrow {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 16px;
+      flex-shrink: 0;
+      color: #FFFFFF;
+    }
+
+    .card-loa .selector-arrow { background: var(--heno-red); }
+    .card-finone .selector-arrow { background: var(--finone-green); }
+    .card-api .selector-arrow { background: var(--tingee-red); }
+
+    /* SCROLL POP-UP ANIMATION TỪ 2 BÊN (AN TOÀN 100%, KHÔNG BAO GIỜ KẸT ẨN) */
+    .reveal-left,
+    .reveal-right {
+      opacity: 1;
+      transform: translateX(0);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+
+    .js-reveal .reveal-left:not(.is-visible) {
+      opacity: 0;
+      transform: translateX(-36px);
+    }
+
+    .js-reveal .reveal-right:not(.is-visible) {
+      opacity: 0;
+      transform: translateX(36px);
+    }
+
+    /* KHỐI SẢN PHẨM CHUYÊN BIỆT */
+    .product-section {
+      padding: 32px 18px;
+      color: #FFFFFF;
+    }
+
+    /* 1. LOA TINGEEBOX - MÀU ĐỎ HENO #C10001 */
+    .section-loa {
+      background: linear-gradient(160deg, var(--heno-red) 0%, var(--heno-red-dark) 100%);
+    }
+
+    /* 2. FINONE - MÀU XANH LÁ #094829 & VÀNG #C09D0F */
+    .section-finone {
+      background: linear-gradient(160deg, var(--finone-green) 0%, var(--finone-green-dark) 100%);
+    }
+
+    /* 3. TINGEE OPEN API - MÀU ĐỎ TINGEE #E12A41 */
+    .section-api {
+      background: linear-gradient(160deg, var(--tingee-red) 0%, var(--tingee-red-dark) 100%);
+    }
+
+    .section-header-box {
+      margin-bottom: 20px;
+    }
+
+    .logo-badge-white {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #FFFFFF;
+      padding: 8px 16px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    }
+
+    .logo-badge-white img {
+      height: 28px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .logo-direct-white {
+      height: 36px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+      margin-bottom: 14px;
+    }
+
+    .product-section h2 {
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1.3;
+      margin-bottom: 6px;
+    }
+
+    .product-section p.lead {
+      font-size: 14px;
+      opacity: 0.92;
+    }
+
+    /* HÌNH ẢNH LOA TINGEEBOX */
+    .speaker-showcase {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .speaker-showcase img {
+      max-width: 190px;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      margin: 0 auto 10px;
+      display: block;
+      background: #FFFFFF;
+      padding: 6px;
+    }
+
+    .speaker-note {
+      font-size: 12.5px;
+      opacity: 0.95;
+      font-weight: 600;
+    }
+
+    /* NÚT LIÊN HỆ MXH CHO LOA (KHÔNG FORM) */
+    .social-action-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .social-link-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FFFFFF;
+      color: var(--heno-red);
+      text-decoration: none;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 14.5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: transform 0.15s;
+    }
+
+    .social-link-btn:active {
+      transform: scale(0.98);
+    }
+
+    .social-link-btn.secondary {
+      background: rgba(255, 255, 255, 0.15);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: none;
+    }
+
+    .miniapp-hint {
+      margin-top: 14px;
+      font-size: 12.5px;
+      background: rgba(0, 0, 0, 0.18);
+      padding: 10px 14px;
+      border-radius: 10px;
+      line-height: 1.5;
+    }
+
+    /* KHUNG FORM TRẮNG NỔI BẬT TRÊN NỀN MÀU SẢN PHẨM */
+    .form-card {
+      background: #FFFFFF;
+      color: var(--text-dark);
+      border-radius: 16px;
+      padding: 20px 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 5px;
+      color: var(--text-dark);
+    }
+
+    .req {
+      color: #DC2626;
+      font-weight: 900;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border-light);
+      border-radius: 10px;
+      font-size: 14px;
+      color: var(--text-dark);
+      background: #F9FAFB;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .form-control:focus {
+      border-color: var(--text-dark);
+      background: #FFFFFF;
+    }
+
+    .section-finone .form-control:focus {
+      border-color: var(--finone-green);
+    }
+
+    .section-api .form-control:focus {
+      border-color: var(--tingee-red);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+      margin-top: 4px;
+    }
+
+    .btn-submit:active {
+      transform: scale(0.98);
+    }
+
+    .btn-finone {
+      background: var(--finone-gold);
+      color: #111827;
+      box-shadow: 0 4px 14px rgba(192, 157, 15, 0.35);
+    }
+
+    .btn-api {
+      background: var(--tingee-red);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(225, 42, 65, 0.35);
+    }
+
+    .privacy-caption {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .form-success {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #ECFDF5;
+      border: 1px solid #10B981;
+      color: #065F46;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* KHỐI UY TÍN & GIẢI THƯỞNG (1 Ô DUY NHẤT) */
+    .trust-section {
+      padding: 32px 18px;
+      background: #F9FAFB;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .trust-section h2 {
+      font-size: 20px;
+      font-weight: 900;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .metric-box {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+
+    .metric-box strong {
+      display: block;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--heno-red);
+      margin-bottom: 2px;
+    }
+
+    .metric-box span {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+      display: block;
+      line-height: 1.3;
+    }
+
+    /* 1 Ô DUY NHẤT CHỨA TẤT CẢ TÊN GIẢI THƯỞNG (KHÔNG MÔ TẢ DÀI) */
+    .awards-single-card {
+      background: #FFFFFF;
+      border: 1.5px solid #FEE2E2;
+      border-left: 5px solid var(--heno-red);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .awards-single-card h3 {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--heno-red);
+      margin-bottom: 10px;
+    }
+
+    .awards-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .awards-list li {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dark);
+      padding-left: 18px;
+      position: relative;
+      line-height: 1.4;
+    }
+
+    .awards-list li::before {
+      content: "★";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--finone-gold);
+      font-size: 13px;
+    }
+
+    /* FOOTER */
+    footer {
+      background: #111827;
+      color: #D1D5DB;
+      padding: 28px 18px;
+      font-size: 12.5px;
+    }
+
+    .footer-logo-wrap {
+      background: #FFFFFF;
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+
+    .footer-logo-wrap img {
+      height: 24px;
+      width: auto;
+      display: block;
+    }
+
+    footer h4 {
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    footer p {
+      margin-bottom: 5px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header>
+      <a href="#">
+        <img src="./heno-logo-crop.png" alt="HENO" class="logo-img-header"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+        <span style="display:none; font-weight:900; font-size:24px; color:#C10001;">HENO</span>
+      </a>
+      <a href="tel:1900255567" class="hotline-pill">📞 1900 255 567</a>
+    </header>
+
+    <!-- HERO & BỘ CHỌN 3 GIẢI PHÁP -->
+    <section class="hero">
+      <div class="hero-badge">Hệ sinh thái Tài chính số HENO</div>
+      <h1>Chọn giải pháp phù hợp với <span>mô hình của bạn</span></h1>
+      <p>Chạm vào giải pháp bên dưới để kết nối trực tiếp hoặc nhận tư vấn 1:1 miễn phí</p>
+
+      <div class="selector-list">
+        <!-- Thẻ 1: Loa TingeeBox -->
+        <a href="#khoi-loa" class="selector-card card-loa reveal-left">
+          <div class="selector-info">
+            <span class="tag">Cửa hàng • Quán ăn • Chuỗi bán lẻ</span>
+            <h2>Loa TingeeBox</h2>
+            <span class="sub">Kết nối trực tiếp qua Zalo OA, Fanpage & Tổng đài</span>
+          </div>
+          <div class="selector-arrow">↓</div>
+        </a>
+
+        <!-- Thẻ 2: Hệ điều hành FinOne -->
+        <a href="#khoi-finone" class="selector-card card-finone reveal-right">
+          <div class="selector-info">
+            <span class="tag">Hộ kinh doanh • SME • Đơn vị thu hộ</span>
+            <h2>Hệ điều hành FinOne</h2>
+            <span class="sub">Đăng ký tư vấn quản lý bán hàng, hóa đơn & thuế</span>
+          </div>
+          <div class="selector-arrow">↓</div>
+        </a>
+
+        <!-- Thẻ 3: Tingee Open API -->
+        <a href="#khoi-openapi" class="selector-card card-api reveal-left">
+          <div class="selector-info">
+            <span class="tag">Doanh nghiệp • Sàn TMĐT • Nền tảng số</span>
+            <h2>Tingee Open API</h2>
+            <span class="sub">Nền tảng ngân hàng mở & Quản lý thanh toán</span>
+          </div>
+          <div class="selector-arrow">↓</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 1. KHỐI LOA TINGEEBOX (NỀN ĐỎ HENO #C10001 - KHÔNG FORM, DẪN LINK MXH) -->
+    <section class="product-section section-loa" id="khoi-loa">
+      <div class="reveal-left">
+        <div class="section-header-box">
+          <div class="logo-badge-white">
+            <img src="./tingee-logo-crop.png" alt="Tingee"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+            <span style="display:none; font-weight:900; font-size:20px; color:#E12A41;">tingee</span>
+          </div>
+          <h2>Loa thông báo chuyển khoản TingeeBox</h2>
+          <p class="lead">Đọc to số tiền về tức thì qua kết nối Wifi/4G/5G — Chống giả mạo biên lai 100%.</p>
+        </div>
+
+        <div class="speaker-showcase">
+          <img src="./loa-tingeebox.jpg" alt="Loa TingeeBox"
+               onerror="this.style.display='none';">
+          <div class="speaker-note">Liên hệ đặt mua & hỗ trợ nhanh qua các kênh chính thức bên dưới</div>
+        </div>
+
+        <div class="social-action-list">
+          <a href="https://zalo.me/1839044937471013548" target="_blank" rel="noopener" class="social-link-btn">
+            <span>💬 Nhắn tin Zalo OA Tingee</span>
+            <span>↗</span>
+          </a>
+          <a href="https://www.facebook.com/tingee.vn" target="_blank" rel="noopener" class="social-link-btn">
+            <span>📘 Inbox Fanpage Facebook Tingee</span>
+            <span>↗</span>
+          </a>
+          <a href="tel:1900255567" class="social-link-btn secondary">
+            <span>📞 Tổng đài hỗ trợ 24/7: 1900 255 567</span>
+            <span>Gọi ngay</span>
+          </a>
+        </div>
+
+        <div class="miniapp-hint">
+          💡 Khách lẻ có thể đăng ký và trải nghiệm trực tiếp ngay trên <strong>Mini App My Tingee</strong> tại ứng dụng Zalo.
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KHỐI HỆ ĐIỀU HÀNH FINONE (NỀN XANH LÁ #094829 & VÀNG #C09D0F) -->
+    <section class="product-section section-finone" id="khoi-finone">
+      <div class="reveal-right">
+        <div class="section-header-box">
+          <div class="logo-badge-white">
+            <img src="./finone-logo-crop.png" alt="FinOne" style="height:40px;"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+            <span style="display:none; font-weight:900; font-size:20px; color:#094829;">FinOne</span>
+          </div>
+          <h2>Hệ điều hành Tài chính FinOne</h2>
+          <p class="lead">Quản lý bán hàng, thu hộ công nợ, xuất hóa đơn điện tử và kê khai thuế chuẩn xác.</p>
+        </div>
+
+        <div class="form-card">
+          <form class="lead-form" data-product="FinOne">
+            <div class="form-group">
+              <label>Họ và tên <span class="req">*</span></label>
+              <input type="text" name="fullName" class="form-control" placeholder="Nguyễn Văn A" required />
+            </div>
+
+            <div class="form-group">
+              <label>Số điện thoại <span class="req">*</span></label>
+              <input type="tel" name="phone" class="form-control" placeholder="09xx xxx xxx" required />
+            </div>
+
+            <div class="form-group">
+              <label>Email <span class="req">*</span></label>
+              <input type="email" name="email" class="form-control" placeholder="ban@congty.vn" required />
+            </div>
+
+            <div class="form-group">
+              <label>Tên đơn vị / Cửa hàng <span class="req">*</span></label>
+              <input type="text" name="company" class="form-control" placeholder="Tên hộ kinh doanh / công ty" required />
+            </div>
+
+            <div class="form-group">
+              <label>Nhu cầu giải pháp <span class="req">*</span></label>
+              <select name="needType" class="form-control" required>
+                <option value="">— Chọn phân hệ quan tâm —</option>
+                <option value="FinOne Shop (Bán hàng, Hóa đơn & Thuế HKD)">FinOne Shop (Bán hàng, Hóa đơn & Thuế HKD)</option>
+                <option value="FinOne Bill (Thu hộ định kỳ & Gạch nợ tự động)">FinOne Bill (Thu hộ định kỳ & Gạch nợ tự động)</option>
+                <option value="Tư vấn trọn bộ giải pháp FinOne">Tư vấn trọn bộ giải pháp FinOne</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Mô tả nhu cầu cụ thể <span class="req">*</span></label>
+              <textarea name="note" rows="2" class="form-control" placeholder="Số điểm bán, số giao dịch mỗi tháng, phần mềm đang dùng..." required></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit btn-finone">Gửi thông tin tư vấn FinOne →</button>
+            <p class="privacy-caption">Bằng việc gửi thông tin, bạn đồng ý để HENO liên hệ tư vấn.</p>
+            <div class="form-success">✓ Đã ghi nhận thông tin! Chuyên viên FinOne sẽ liên hệ bạn trong thời gian sớm nhất.</div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. KHỐI TINGEE OPEN API (NỀN ĐỎ TINGEE #E12A41) -->
+    <section class="product-section section-api" id="khoi-openapi">
+      <div class="reveal-left">
+        <div class="section-header-box">
+          <div class="logo-badge-white">
+            <img src="./tingee-logo-crop.png" alt="Tingee"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+            <span style="display:none; font-weight:900; font-size:20px; color:#E12A41;">tingee</span>
+          </div>
+          <h2>Nền tảng ngân hàng mở & Quản lý thanh toán</h2>
+          <p class="lead">Tích hợp đa ngân hàng qua một điểm kết nối: Tài khoản định danh VA, VietQR động, Webhook & Chi hộ tự động.</p>
+        </div>
+
+        <div class="form-card">
+          <form class="lead-form" data-product="Tingee Open API">
+            <div class="form-group">
+              <label>Họ và tên <span class="req">*</span></label>
+              <input type="text" name="fullName" class="form-control" placeholder="Nguyễn Văn A" required />
+            </div>
+
+            <div class="form-group">
+              <label>Số điện thoại <span class="req">*</span></label>
+              <input type="tel" name="phone" class="form-control" placeholder="09xx xxx xxx" required />
+            </div>
+
+            <div class="form-group">
+              <label>Email doanh nghiệp <span class="req">*</span></label>
+              <input type="email" name="email" class="form-control" placeholder="tech@doanhnghiep.vn" required />
+            </div>
+
+            <div class="form-group">
+              <label>Tên công ty / Nền tảng <span class="req">*</span></label>
+              <input type="text" name="company" class="form-control" placeholder="Tên công ty / Hệ thống ERP, SaaS, TMĐT" required />
+            </div>
+
+            <div class="form-group">
+              <label>Nhu cầu tích hợp / Ý tưởng sản phẩm <span class="req">*</span></label>
+              <textarea name="note" rows="2" class="form-control" placeholder="Ví dụ: Tích hợp VA gạch nợ tự động, VietQR động, Chi hộ..." required></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit btn-api">Đăng ký tư vấn Open API →</button>
+            <p class="privacy-caption">Dữ liệu được bảo mật theo tiêu chuẩn ISO/IEC 27001:2022.</p>
+            <div class="form-success">✓ Đã ghi nhận đăng ký! Đội ngũ giải pháp Tingee Open API sẽ liên hệ hỗ trợ ngay.</div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHỐI UY TÍN & TỔNG HỢP GIẢI THƯỞNG (1 Ô DUY NHẤT) -->
+    <section class="trust-section">
+      <div class="reveal-right">
+        <h2>Năng lực & Dấu ấn HENO</h2>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <strong>400.000+</strong>
+            <span>Khách hàng & DN</span>
+          </div>
+          <div class="metric-box">
+            <strong>2 TRIỆU+</strong>
+            <span>Giao dịch / ngày</span>
+          </div>
+          <div class="metric-box">
+            <strong>15+ NH</strong>
+            <span>Kết nối trực tiếp</span>
+          </div>
+        </div>
+
+        <!-- 1 Ô DUY NHẤT CHỨA TẤT CẢ TÊN GIẢI THƯỞNG -->
+        <div class="awards-single-card">
+          <h3>Giải thưởng & Chứng nhận uy tín</h3>
+          <ul class="awards-list">
+            <li>Giải thưởng Sao Khuê 2026 (Lĩnh vực Fintech)</li>
+            <li>Bản đồ Giải pháp Công nghệ số Việt Nam 2026 (VINASA)</li>
+            <li>Doanh nghiệp Đổi mới & Sáng tạo tiêu biểu quốc gia 2026</li>
+            <li>Asian Technology Excellence Awards 2025 (API – Financial Technology)</li>
+            <li>Vietnam Smart City Award 2025 (Phát triển Kinh tế số)</li>
+            <li>Top 9 Startup chương trình Global Shinhan InnoBoost 2024</li>
+            <li>Giải thưởng Startup Wheel</li>
+            <li>Chứng nhận An toàn thông tin quốc tế ISO/IEC 27001:2022</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+      <div class="footer-logo-wrap">
+        <img src="./heno-logo-crop.png" alt="HENO"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+        <span style="display:none; font-weight:900; font-size:18px; color:#C10001;">HENO</span>
+      </div>
+      <h4>CÔNG TY CỔ PHẦN CÔNG NGHỆ HENO</h4>
+      <p><strong>Trụ sở chính:</strong> Tầng 9, Khối C, Hồ Gươm Plaza, Số 102 Trần Phú, P. Hà Đông, TP. Hà Nội</p>
+      <p><strong>Chi nhánh:</strong> Nhà B12, Mễ Trì Hạ, 2 P. Đỗ Đức Dục, Từ Liêm, Hà Nội | 85 Tân Cảng, P. Thạnh Mỹ Tây, TP.HCM</p>
+      <p><strong>Website:</strong> heno.vn | tingee.vn | finone.vn — <strong>Tổng đài 24/7:</strong> 1900 255 567</p>
+    </footer>
+  </div>
+
+  <script>
+    // 1. Hiệu ứng trượt pop-up từ 2 bên khi cuộn trang (an toàn 100%, không kẹt ẩn)
+    (function () {
+      document.body.classList.add('js-reveal');
+      const items = document.querySelectorAll('.reveal-left, .reveal-right');
+
+      const showItem = (el) => el.classList.add('is-visible');
+
+      const checkScroll = () => {
+        const triggerBottom = window.innerHeight * 0.92;
+        items.forEach((el) => {
+          const top = el.getBoundingClientRect().top;
+          if (top < triggerBottom) {
+            showItem(el);
+          }
+        });
+      };
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              showItem(entry.target);
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        items.forEach((el) => observer.observe(el));
+      }
+
+      window.addEventListener('scroll', checkScroll, { passive: true });
+      window.addEventListener('resize', checkScroll);
+      checkScroll();
+
+      // Cơ chế dự phòng đảm bảo tất cả khối luôn hiện sau 1.2s
+      setTimeout(() => items.forEach(showItem), 1200);
+    })();
+
+    // 2. Xử lý gửi Form về Google Sheets (Dev dán URL Web App Google Apps Script vào đây)
+    const GOOGLE_SCRIPT_URL = 'DAN_URL_GOOGLE_APPS_SCRIPT_CUA_DEV_VAO_DAY';
+
+    document.querySelectorAll('.lead-form').forEach((form) => {
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const btn = this.querySelector('.btn-submit');
+        const successBox = this.querySelector('.form-success');
+        const originalText = btn.textContent;
+
+        btn.disabled = true;
+        btn.textContent = 'Đang gửi thông tin...';
+
+        const payload = {
+          timestamp: new Date().toLocaleString('vi-VN'),
+          product: this.dataset.product,
+          fullName: this.fullName.value.trim(),
+          phone: this.phone.value.trim(),
+          email: this.email.value.trim(),
+          company: this.company.value.trim(),
+          needType: this.needType ? this.needType.value : '',
+          note: this.note.value.trim()
+        };
+
+        try {
+          if (GOOGLE_SCRIPT_URL.startsWith('http')) {
+            await fetch(GOOGLE_SCRIPT_URL, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          }
+          successBox.style.display = 'block';
+          this.reset();
+        } catch (err) {
+          alert('Có lỗi kết nối, vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

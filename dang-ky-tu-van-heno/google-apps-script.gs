@@ -1,54 +1,71 @@
 /**
- * Nhận dữ liệu form từ trang dang-ky-tu-van-heno và ghi vào Google Sheet.
+ * Nhận dữ liệu form từ trang dang-ky-tu-van-heno và ghi vào Google Sheet
+ * "HỆ THỐNG QUẢN LÝ LEAD ĐĂNG KÝ TƯ VẤN - HENO".
+ *
+ * - Form FinOne          → tab gid=1 (Lead FinOne)
+ * - Form Tingee Open API → tab gid=2 (Lead Tingee Open API)
+ * Tab gid=0 là báo cáo tổng hợp, script không ghi vào.
  *
  * Cách cài:
- * 1. Mở Google Sheet nhận dữ liệu → Tiện ích mở rộng → Apps Script.
+ * 1. Mở Google Sheet → Tiện ích mở rộng → Apps Script.
  * 2. Dán toàn bộ file này vào Code.gs, bấm Lưu.
- * 3. Triển khai → Tùy chọn triển khai mới → loại "Ứng dụng web":
+ * 3. Lần đầu: Triển khai → Tùy chọn triển khai mới → "Ứng dụng web"
  *      - Thực thi với tư cách: Tôi
  *      - Người có quyền truy cập: Bất kỳ ai
- * 4. Cấp quyền, rồi copy URL dạng https://script.google.com/macros/s/.../exec
- *    dán vào GOOGLE_SCRIPT_URL trong index.html.
- * Mỗi lần sửa script phải "Quản lý triển khai" → sửa → chọn "Phiên bản mới".
+ *    Lần sau: Triển khai → Quản lý triển khai → sửa → "Phiên bản mới"
+ *    (giữ nguyên URL, không phải sửa index.html).
  */
 
-// Tab nhận dữ liệu: số sau "gid=" trên URL của tab (ví dụ ...#gid=1).
-const SHEET_GID = 1;
+// Dòng tiêu đề cột nằm ở dòng 3 của mỗi tab lead; dữ liệu bắt đầu từ dòng 4.
+const HEADER_ROW = 3;
+const NEW_STATUS = 'Mới tiếp nhận';
+const DATE_FORMAT = 'dd/MM/yyyy HH:mm:ss';
 
-const HEADERS = [
-  'Thời gian',
-  'Sản phẩm',
-  'Họ và tên',
-  'Số điện thoại',
-  'Email',
-  'Đơn vị / Cửa hàng',
-  'Nhu cầu giải pháp',
-  'Mô tả nhu cầu',
-];
+// Mỗi sản phẩm: tab đích và cách dựng 1 dòng theo đúng thứ tự cột của tab đó.
+const TARGETS = {
+  // STT | Thời gian đăng ký | Họ và tên | Số điện thoại | Email | Tên đơn vị / Cửa hàng
+  // | Phân hệ quan tâm | Mô tả nhu cầu cụ thể | Trạng thái xử lý | Nhân viên phụ trách | Ghi chú CSKH
+  FinOne: {
+    gid: 1,
+    row: (d, stt, now) => [
+      stt, now, clean_(d.fullName), phone_(d.phone), clean_(d.email), clean_(d.company),
+      finOneModule_(d.needType), clean_(d.note), NEW_STATUS, '', '',
+    ],
+  },
+  // STT | Thời gian đăng ký | Họ và tên | Số điện thoại | Email doanh nghiệp | Tên công ty / Nền tảng
+  // | Nhu cầu tích hợp / Ý tưởng sản phẩm | Trạng thái xử lý | Nhân viên phụ trách | Ghi chú kỹ thuật / Sales
+  'Tingee Open API': {
+    gid: 2,
+    row: (d, stt, now) => [
+      stt, now, clean_(d.fullName), phone_(d.phone), clean_(d.email), clean_(d.company),
+      clean_(d.note), NEW_STATUS, '', '',
+    ],
+  },
+};
+
+// Đổi số này mỗi lần sửa script. Mở URL /exec trên trình duyệt để xem
+// phiên bản đang chạy thật sự (không ghi gì vào Sheet).
+const SCRIPT_VERSION = 'v2-tach-tab';
+
+function doGet() {
+  return json_({ ok: true, version: SCRIPT_VERSION });
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const data = JSON.parse(e.postData.contents);
-    const sheet = getTargetSheet_();
+    const target = TARGETS[data.product];
+    if (!target) throw new Error('Sản phẩm không hợp lệ: ' + data.product);
 
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(HEADERS);
-      sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
-      sheet.setFrozenRows(1);
-    }
+    const sheet = getSheetByGid_(target.gid);
+    const newRow = Math.max(sheet.getLastRow(), HEADER_ROW) + 1;
+    const stt = newRow - HEADER_ROW;
+    const values = target.row(data, stt, new Date());
 
-    sheet.appendRow([
-      new Date(),
-      clean_(data.product),
-      clean_(data.fullName),
-      "'" + String(data.phone || '').trim(), // giữ số 0 đầu
-      clean_(data.email),
-      clean_(data.company),
-      clean_(data.needType),
-      clean_(data.note),
-    ]);
+    sheet.getRange(newRow, 1, 1, values.length).setValues([values]);
+    sheet.getRange(newRow, 2).setNumberFormat(DATE_FORMAT);
 
     return json_({ ok: true });
   } catch (err) {
@@ -58,11 +75,26 @@ function doPost(e) {
   }
 }
 
-function getTargetSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheets().find((s) => s.getSheetId() === SHEET_GID);
-  if (!sheet) throw new Error('Không tìm thấy tab có gid=' + SHEET_GID);
+function getSheetByGid_(gid) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet()
+    .getSheets()
+    .find((s) => s.getSheetId() === gid);
+  if (!sheet) throw new Error('Không tìm thấy tab có gid=' + gid);
   return sheet;
+}
+
+// Đổi giá trị form sang đúng tên phân hệ mà tab báo cáo đang đếm.
+function finOneModule_(value) {
+  const v = String(value || '');
+  if (v.startsWith('FinOne Shop')) return 'FinOne Shop';
+  if (v.startsWith('FinOne Bill')) return 'FinOne Bill';
+  if (v.startsWith('Tư vấn trọn bộ')) return 'Tư vấn trọn bộ';
+  return clean_(v);
+}
+
+// Giữ số 0 ở đầu số điện thoại.
+function phone_(value) {
+  return "'" + String(value || '').trim().slice(0, 30);
 }
 
 // Chặn chèn công thức (=, +, -, @) từ dữ liệu người dùng nhập.

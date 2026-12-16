@@ -25,33 +25,56 @@
 
     <!-- Meta Pixel Code -->
     <script>
-      window.addEventListener("load", function () {
-        !(function (f, b, e, v, n, t, s) {
-          if (f.fbq) return;
-          n = f.fbq = function () {
-            n.callMethod
-              ? n.callMethod.apply(n, arguments)
-              : n.queue.push(arguments);
-          };
-          if (!f._fbq) f._fbq = n;
-          n.push = n;
-          n.loaded = !0;
-          n.version = "2.0";
-          n.queue = [];
-          t = b.createElement(e);
-          t.async = !0;
-          t.src = v;
-          s = b.getElementsByTagName(e)[0];
-          s.parentNode.insertBefore(t, s);
-        })(
-          window,
-          document,
-          "script",
-          "https://connect.facebook.net/en_US/fbevents.js",
-        );
-        fbq("init", "27070627799255113");
-        fbq("track", "PageView");
-      });
+      // Pixel ID dùng chung cho cả trang
+      window.FB_PIXEL_ID = "27070627799255113";
+
+      // ID khách cố định trên trình duyệt này (external_id) -> tăng điểm so khớp
+      window.TG_EID = (function () {
+        var id = "";
+        try {
+          id = localStorage.getItem("tg_eid") || "";
+          if (!id) {
+            id =
+              window.crypto && crypto.randomUUID
+                ? crypto.randomUUID()
+                : Date.now() + "-" + Math.random().toString(36).slice(2);
+            localStorage.setItem("tg_eid", id);
+          }
+        } catch (e) {}
+        return id;
+      })();
+
+      // Snippet chuẩn của Meta: fbq có sẵn ngay, file fbevents.js vẫn tải async
+      // (trước đây bọc trong window "load" nên nếu khách gửi form sớm thì mất Lead)
+      !(function (f, b, e, v, n, t, s) {
+        if (f.fbq) return;
+        n = f.fbq = function () {
+          n.callMethod
+            ? n.callMethod.apply(n, arguments)
+            : n.queue.push(arguments);
+        };
+        if (!f._fbq) f._fbq = n;
+        n.push = n;
+        n.loaded = !0;
+        n.version = "2.0";
+        n.queue = [];
+        t = b.createElement(e);
+        t.async = !0;
+        t.src = v;
+        s = b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t, s);
+      })(
+        window,
+        document,
+        "script",
+        "https://connect.facebook.net/en_US/fbevents.js",
+      );
+      fbq(
+        "init",
+        window.FB_PIXEL_ID,
+        window.TG_EID ? { external_id: window.TG_EID } : {},
+      );
+      fbq("track", "PageView");
     </script>
     <!-- End Meta Pixel Code -->
 
@@ -6678,7 +6701,13 @@
           // Thông tin nguồn quảng cáo (đã bắt ở <head>, lưu localStorage)
           const attr = window.AD_ATTR || {};
 
+          // event_id dùng để khử trùng lặp nếu sau này gửi thêm qua Conversions API
+          const leadEventId =
+            "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+
           const formData = {
+            event_id: leadEventId,
+            external_id: window.TG_EID || "",
             name: form.querySelector('input[name="name"]').value,
             company: form.querySelector('input[name="company"]').value,
             position: form.querySelector('input[name="position"]').value,
@@ -6732,20 +6761,49 @@
               initCaptcha();
               btn.textContent = originalText;
 
-              // Track Lead event
+              // Track Lead event + Advanced Matching
               if (typeof fbq === "function") {
-                fbq("track", "Lead", {
-                  content_name: "Tingee Pay-By-Bank",
-                  content_category: "Website Lead Form",
-                  user_data: {
-                    em: formData.email,
-                    ph: formData.phone,
-                    fn: formData.name,
-                    cp: formData.company,
-                    dm: formData.demand,
-                    ps: formData.position,
-                  },
+                // SĐT VN -> dạng 84xxxxxxxxx (bỏ +, khoảng trắng, số 0 đầu)
+                const normPhone = (p) => {
+                  let d = (p || "").replace(/\D/g, "");
+                  if (d.startsWith("00")) d = d.slice(2);
+                  if (d.startsWith("0")) d = "84" + d.slice(1);
+                  return d;
+                };
+                // Tên VN: chữ đầu = họ (ln), chữ cuối = tên (fn)
+                const parts = (formData.name || "")
+                  .trim()
+                  .toLowerCase()
+                  .split(/\s+/)
+                  .filter(Boolean);
+
+                const matchData = {
+                  em: (formData.email || "").trim().toLowerCase(),
+                  ph: normPhone(formData.phone),
+                  fn: parts.length ? parts[parts.length - 1] : "",
+                  ln: parts.length > 1 ? parts[0] : "",
+                  country: "vn",
+                  external_id: window.TG_EID || "",
+                };
+                Object.keys(matchData).forEach((k) => {
+                  if (!matchData[k]) delete matchData[k];
                 });
+
+                // Gọi lại init với dữ liệu khách -> Pixel tự chuẩn hoá + băm SHA-256
+                fbq("init", window.FB_PIXEL_ID, matchData);
+
+                // Custom data KHÔNG chứa thông tin cá nhân
+                fbq(
+                  "track",
+                  "Lead",
+                  {
+                    content_name: "Tingee Pay-By-Bank",
+                    content_category: "Website Lead Form",
+                    demand: formData.demand,
+                    form_position: formData.form_position,
+                  },
+                  { eventID: leadEventId },
+                );
               }
             })
             .catch((error) => {

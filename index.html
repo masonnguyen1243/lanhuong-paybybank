@@ -6672,12 +6672,43 @@
         honeypot.style.display = "none";
         form.appendChild(honeypot);
 
+        // Ô "Nhu cầu khác": chỉ hiện + bắt buộc khi chọn "Khác"
+        const demandSelect = form.querySelector('select[name="demand"]');
+        const otherGroup = document.createElement("div");
+        otherGroup.className = "form-group demand-other-group";
+        otherGroup.style.display = "none";
+        otherGroup.innerHTML =
+          '<input type="text" name="demand_other" maxlength="200" placeholder="Nhu cầu khác của bạn là gì? *" />';
+        demandSelect.closest(".form-group").after(otherGroup);
+        const otherInput = otherGroup.querySelector("input");
+
+        const toggleOther = () => {
+          const isOther = demandSelect.value === "Khác";
+          otherGroup.style.display = isOther ? "" : "none";
+          otherInput.required = isOther;
+          if (isOther) otherInput.focus();
+          else otherInput.value = "";
+        };
+        demandSelect.addEventListener("change", toggleOther);
+        form.addEventListener("reset", () => setTimeout(toggleOther, 0));
+
         form.addEventListener("submit", function (e) {
           e.preventDefault(); // Chặn load lại trang
 
           // Kiểm tra Honeypot
           if (form.querySelector('input[name="website_url_hp"]').value) {
             return; // Là bot (vì đã điền trường ẩn), âm thầm chặn
+          }
+
+          // Chọn "Khác" mà chỉ nhập khoảng trắng
+          if (demandSelect.value === "Khác" && !otherInput.value.trim()) {
+            showToast(
+              "error",
+              "Thiếu thông tin",
+              "Vui lòng cho chúng tôi biết nhu cầu cụ thể của bạn.",
+            );
+            otherInput.focus();
+            return;
           }
 
           // Kiểm tra kết quả Captcha
@@ -6713,7 +6744,12 @@
             position: form.querySelector('input[name="position"]').value,
             phone: form.querySelector('input[name="phone"]').value,
             email: form.querySelector('input[name="email"]').value,
-            demand: form.querySelector('select[name="demand"]').value,
+            demand:
+              demandSelect.value === "Khác"
+                ? "Khác: " + otherInput.value.trim()
+                : demandSelect.value,
+            demand_other:
+              demandSelect.value === "Khác" ? otherInput.value.trim() : "",
 
             // --- Attribution: biết lead đến từ campaign / adset / ad nào ---
             utm_source: attr.utm_source || "",
@@ -6799,7 +6835,7 @@
                   {
                     content_name: "Tingee Pay-By-Bank",
                     content_category: "Website Lead Form",
-                    demand: formData.demand,
+                    demand: demandSelect.value, // chỉ gửi nhóm nhu cầu, không gửi chữ khách tự gõ
                     form_position: formData.form_position,
                   },
                   { eventID: leadEventId },

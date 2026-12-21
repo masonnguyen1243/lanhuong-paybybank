@@ -25,33 +25,56 @@
 
     <!-- Meta Pixel Code -->
     <script>
-      window.addEventListener("load", function () {
-        !(function (f, b, e, v, n, t, s) {
-          if (f.fbq) return;
-          n = f.fbq = function () {
-            n.callMethod
-              ? n.callMethod.apply(n, arguments)
-              : n.queue.push(arguments);
-          };
-          if (!f._fbq) f._fbq = n;
-          n.push = n;
-          n.loaded = !0;
-          n.version = "2.0";
-          n.queue = [];
-          t = b.createElement(e);
-          t.async = !0;
-          t.src = v;
-          s = b.getElementsByTagName(e)[0];
-          s.parentNode.insertBefore(t, s);
-        })(
-          window,
-          document,
-          "script",
-          "https://connect.facebook.net/en_US/fbevents.js",
-        );
-        fbq("init", "27070627799255113");
-        fbq("track", "PageView");
-      });
+      // Pixel ID dùng chung cho cả trang
+      window.FB_PIXEL_ID = "27070627799255113";
+
+      // ID khách cố định trên trình duyệt này (external_id) -> tăng điểm so khớp
+      window.TG_EID = (function () {
+        var id = "";
+        try {
+          id = localStorage.getItem("tg_eid") || "";
+          if (!id) {
+            id =
+              window.crypto && crypto.randomUUID
+                ? crypto.randomUUID()
+                : Date.now() + "-" + Math.random().toString(36).slice(2);
+            localStorage.setItem("tg_eid", id);
+          }
+        } catch (e) {}
+        return id;
+      })();
+
+      // Snippet chuẩn của Meta: fbq có sẵn ngay, file fbevents.js vẫn tải async
+      // (trước đây bọc trong window "load" nên nếu khách gửi form sớm thì mất Lead)
+      !(function (f, b, e, v, n, t, s) {
+        if (f.fbq) return;
+        n = f.fbq = function () {
+          n.callMethod
+            ? n.callMethod.apply(n, arguments)
+            : n.queue.push(arguments);
+        };
+        if (!f._fbq) f._fbq = n;
+        n.push = n;
+        n.loaded = !0;
+        n.version = "2.0";
+        n.queue = [];
+        t = b.createElement(e);
+        t.async = !0;
+        t.src = v;
+        s = b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t, s);
+      })(
+        window,
+        document,
+        "script",
+        "https://connect.facebook.net/en_US/fbevents.js",
+      );
+      fbq(
+        "init",
+        window.FB_PIXEL_ID,
+        window.TG_EID ? { external_id: window.TG_EID } : {},
+      );
+      fbq("track", "PageView");
     </script>
     <!-- End Meta Pixel Code -->
 
@@ -130,6 +153,31 @@
       .lead-input:focus {
         outline: none;
         border-color: #e12a41 !important;
+        box-shadow: 0 0 0 3px rgba(225, 42, 65, 0.14);
+      }
+      /* Ô "Nhu cầu khác" do script chèn vào khi chọn "Khác" */
+      .demand-other-group {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+      .demand-other-group input {
+        width: 100%;
+        height: 48px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1.5px solid #d9dce1;
+        background: #ffffff;
+        font-family: inherit;
+        font-size: 16px;
+        color: #12141a;
+        box-sizing: border-box;
+      }
+      .demand-other-group input::placeholder {
+        color: #9aa1ad;
+      }
+      .demand-other-group input:focus {
+        outline: none;
+        border-color: #e12a41;
         box-shadow: 0 0 0 3px rgba(225, 42, 65, 0.14);
       }
       .form-submit {
@@ -326,7 +374,7 @@
                 <label for="hf-email" style="font-size: 13px; font-weight: 600; color: #2A2E37">Email <span style="color: #E12A41">*</span></label>
                 <input id="hf-email" class="lead-input" name="email" type="email" autocomplete="email" placeholder="ten@congty.vn" required style="width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #D9DCE1; background: #FFFFFF; font-family: inherit; font-size: 16px; color: #12141A; box-sizing: border-box">
               </div>
-              <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <div class="form-group" style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
                 <label for="hf-demand" style="font-size: 13px; font-weight: 600; color: #2A2E37">Nhu cầu quan tâm <span style="color: #E12A41">*</span></label>
                 <select id="hf-demand" class="lead-input" name="demand" required style="width: 100%; height: 46px; padding: 0 10px; border-radius: 12px; border: 1.5px solid #D9DCE1; background: #FFFFFF; font-family: inherit; font-size: 16px; color: #12141A; box-sizing: border-box">
                   <option value="">Chọn nhu cầu</option>
@@ -336,6 +384,7 @@
                   <option>Chi hộ &amp; trích nợ</option>
                   <option>Master Merchant</option>
                   <option>Tư vấn tổng thể</option>
+                  <option>Khác</option>
                 </select>
               </div>
             </div>
@@ -877,7 +926,7 @@
                 <label for="lf-email" style="font-size: 14px; font-weight: 600; color: #2A2E37">Email <span style="color: #E12A41">*</span></label>
                 <input id="lf-email" class="lead-input" name="email" type="email" autocomplete="email" placeholder="ten@congty.vn" required style="width: 100%; height: 50px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #D9DCE1; background: #FFFFFF; font-family: inherit; font-size: 16px; color: #12141A; box-sizing: border-box">
               </div>
-              <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <div class="form-group" style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
                 <label for="lf-demand" style="font-size: 14px; font-weight: 600; color: #2A2E37">Nhu cầu quan tâm <span style="color: #E12A41">*</span></label>
                 <select id="lf-demand" class="lead-input" name="demand" required style="width: 100%; height: 50px; padding: 0 10px; border-radius: 12px; border: 1.5px solid #D9DCE1; background: #FFFFFF; font-family: inherit; font-size: 16px; color: #12141A; box-sizing: border-box">
                   <option value="">Chọn nhu cầu</option>
@@ -887,6 +936,7 @@
                   <option>Chi hộ &amp; trích nợ</option>
                   <option>Master Merchant</option>
                   <option>Tư vấn tổng thể</option>
+                  <option>Khác</option>
                 </select>
               </div>
             </div>
@@ -1016,12 +1066,43 @@
         honeypot.style.display = "none";
         form.appendChild(honeypot);
 
+        // Ô "Nhu cầu khác": chỉ hiện + bắt buộc khi chọn "Khác"
+        const demandSelect = form.querySelector('select[name="demand"]');
+        const otherGroup = document.createElement("div");
+        otherGroup.className = "form-group demand-other-group";
+        otherGroup.style.display = "none";
+        otherGroup.innerHTML =
+          '<input type="text" name="demand_other" maxlength="200" placeholder="Nhu cầu khác của bạn là gì? *" />';
+        demandSelect.closest(".form-group").after(otherGroup);
+        const otherInput = otherGroup.querySelector("input");
+
+        const toggleOther = () => {
+          const isOther = demandSelect.value === "Khác";
+          otherGroup.style.display = isOther ? "" : "none";
+          otherInput.required = isOther;
+          if (isOther) otherInput.focus();
+          else otherInput.value = "";
+        };
+        demandSelect.addEventListener("change", toggleOther);
+        form.addEventListener("reset", () => setTimeout(toggleOther, 0));
+
         form.addEventListener("submit", function (e) {
           e.preventDefault(); // Chặn load lại trang
 
           // Kiểm tra Honeypot
           if (form.querySelector('input[name="website_url_hp"]').value) {
             return; // Là bot (vì đã điền trường ẩn), âm thầm chặn
+          }
+
+          // Chọn "Khác" mà chỉ nhập khoảng trắng
+          if (demandSelect.value === "Khác" && !otherInput.value.trim()) {
+            showToast(
+              "error",
+              "Thiếu thông tin",
+              "Vui lòng cho chúng tôi biết nhu cầu cụ thể của bạn.",
+            );
+            otherInput.focus();
+            return;
           }
 
           // Kiểm tra kết quả Captcha
@@ -1045,13 +1126,24 @@
           // Thông tin nguồn quảng cáo (đã bắt ở <head>, lưu localStorage)
           const attr = window.AD_ATTR || {};
 
+          // event_id dùng để khử trùng lặp nếu sau này gửi thêm qua Conversions API
+          const leadEventId =
+            "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+
           const formData = {
+            event_id: leadEventId,
+            external_id: window.TG_EID || "",
             name: form.querySelector('input[name="name"]').value,
             company: form.querySelector('input[name="company"]').value,
             position: form.querySelector('input[name="position"]').value,
             phone: form.querySelector('input[name="phone"]').value,
             email: form.querySelector('input[name="email"]').value,
-            demand: form.querySelector('select[name="demand"]').value,
+            demand:
+              demandSelect.value === "Khác"
+                ? "Khác: " + otherInput.value.trim()
+                : demandSelect.value,
+            demand_other:
+              demandSelect.value === "Khác" ? otherInput.value.trim() : "",
 
             // --- Attribution: biết lead đến từ campaign / adset / ad nào ---
             utm_source: attr.utm_source || "",
@@ -1099,20 +1191,49 @@
               initCaptcha();
               btn.textContent = originalText;
 
-              // Track Lead event
+              // Track Lead event + Advanced Matching
               if (typeof fbq === "function") {
-                fbq("track", "Lead", {
-                  content_name: "Tingee Pay-By-Bank",
-                  content_category: "Website Lead Form",
-                  user_data: {
-                    em: formData.email,
-                    ph: formData.phone,
-                    fn: formData.name,
-                    cp: formData.company,
-                    dm: formData.demand,
-                    ps: formData.position,
-                  },
+                // SĐT VN -> dạng 84xxxxxxxxx (bỏ +, khoảng trắng, số 0 đầu)
+                const normPhone = (p) => {
+                  let d = (p || "").replace(/\D/g, "");
+                  if (d.startsWith("00")) d = d.slice(2);
+                  if (d.startsWith("0")) d = "84" + d.slice(1);
+                  return d;
+                };
+                // Tên VN: chữ đầu = họ (ln), chữ cuối = tên (fn)
+                const parts = (formData.name || "")
+                  .trim()
+                  .toLowerCase()
+                  .split(/\s+/)
+                  .filter(Boolean);
+
+                const matchData = {
+                  em: (formData.email || "").trim().toLowerCase(),
+                  ph: normPhone(formData.phone),
+                  fn: parts.length ? parts[parts.length - 1] : "",
+                  ln: parts.length > 1 ? parts[0] : "",
+                  country: "vn",
+                  external_id: window.TG_EID || "",
+                };
+                Object.keys(matchData).forEach((k) => {
+                  if (!matchData[k]) delete matchData[k];
                 });
+
+                // Gọi lại init với dữ liệu khách -> Pixel tự chuẩn hoá + băm SHA-256
+                fbq("init", window.FB_PIXEL_ID, matchData);
+
+                // Custom data KHÔNG chứa thông tin cá nhân
+                fbq(
+                  "track",
+                  "Lead",
+                  {
+                    content_name: "Tingee Pay-By-Bank",
+                    content_category: "Website Lead Form",
+                    demand: demandSelect.value, // chỉ gửi nhóm nhu cầu, không gửi chữ khách tự gõ
+                    form_position: formData.form_position,
+                  },
+                  { eventID: leadEventId },
+                );
               }
             })
             .catch((error) => {

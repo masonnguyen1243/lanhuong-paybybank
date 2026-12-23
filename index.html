@@ -28,19 +28,34 @@
       // Pixel ID dùng chung cho cả trang
       window.FB_PIXEL_ID = "27070627799255113";
 
-      // ID khách cố định trên trình duyệt này (external_id) -> tăng điểm so khớp
+      // Dữ liệu quảng cáo lưu trên trình duyệt chỉ giữ 1 ngày (đồng nhất với baas.tingee.vn)
+      window.TG_TRACKING_TTL_MS = 24 * 60 * 60 * 1000;
+
+      // ID khách trên trình duyệt này (external_id) -> tăng điểm so khớp; quá 1 ngày thì tạo mã mới
       window.TG_EID = (function () {
         var id = "";
         try {
-          id = localStorage.getItem("tg_eid") || "";
-          if (!id) {
-            id =
-              window.crypto && crypto.randomUUID
-                ? crypto.randomUUID()
-                : Date.now() + "-" + Math.random().toString(36).slice(2);
-            localStorage.setItem("tg_eid", id);
-          }
+          // Dạng { id, savedAt }; giá trị cũ (chuỗi trơn) parse lỗi -> tạo mã mới
+          var saved = JSON.parse(localStorage.getItem("tg_eid") || "null");
+          if (
+            saved &&
+            saved.id &&
+            Date.now() - saved.savedAt <= window.TG_TRACKING_TTL_MS
+          )
+            id = saved.id;
         } catch (e) {}
+        if (!id) {
+          id =
+            window.crypto && crypto.randomUUID
+              ? crypto.randomUUID()
+              : Date.now() + "-" + Math.random().toString(36).slice(2);
+          try {
+            localStorage.setItem(
+              "tg_eid",
+              JSON.stringify({ id: id, savedAt: Date.now() }),
+            );
+          } catch (e) {}
+        }
         return id;
       })();
 
@@ -101,6 +116,14 @@
         var hasNew = KEYS.some(function (k) {
           return params.has(k);
         });
+        // Quá 1 ngày kể từ lần bấm quảng cáo thì xoá, coi như khách tự vào
+        var seen = saved.first_seen ? new Date(saved.first_seen).getTime() : NaN;
+        if (!hasNew && !(Date.now() - seen <= window.TG_TRACKING_TTL_MS)) {
+          saved = {};
+          try {
+            localStorage.removeItem("ad_attr");
+          } catch (e) {}
+        }
         if (hasNew) {
           saved = {};
           KEYS.forEach(function (k) {
@@ -1242,6 +1265,43 @@
             });
         });
       });
+    </script>
+    <!-- Nút "Đăng ký" -> thẳng màn đăng ký baas, mang theo nguồn quảng cáo (đã lọc 1 ngày ở <head>) + mã khách -->
+    <script>
+      (function () {
+        var BASE = "https://baas.tingee.vn/account/register";
+        var KEYS = [
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_campaign_name",
+          "utm_adset",
+          "utm_adset_name",
+          "utm_ad",
+          "utm_ad_name",
+          "fbclid",
+        ];
+        function buildUrl() {
+          var p = new URLSearchParams();
+          var attr = window.AD_ATTR || {};
+          KEYS.forEach(function (k) {
+            if (attr[k]) p.set(k, attr[k]);
+          });
+          if (attr.first_seen) p.set("first_seen", attr.first_seen);
+          if (window.TG_EID) p.set("eid", window.TG_EID);
+          var qs = p.toString();
+          return qs ? BASE + "?" + qs : BASE;
+        }
+        document
+          .querySelectorAll('a[href^="https://baas.tingee.vn"]')
+          .forEach(function (a) {
+            a.href = buildUrl();
+            a.addEventListener("click", function () {
+              a.href = buildUrl();
+              if (typeof fbq === "function") fbq("trackCustom", "ClickRegister");
+            });
+          });
+      })();
     </script>
   </body>
 </html>

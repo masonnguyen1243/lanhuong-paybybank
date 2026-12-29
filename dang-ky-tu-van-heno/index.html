@@ -1326,10 +1326,10 @@
       };
     }
 
-    // Quảng cáo Facebook/Instagram thì nguồn là Facebook Ads; còn lại để trống (web không xác định được nguồn)
-    function tingeeSource() {
+    // Lead luôn có nguồn: từ Facebook/Instagram là Facebook Ads, còn lại là Khác · Website PayByBank
+    function tingeeIsFacebook() {
       var a = TINGEE_AD_ATTR;
-      return a.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(a.utm_source || "") ? "facebook-ads" : undefined;
+      return !!a.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(a.utm_source || "");
     }
 
     // Gửi lead; resolve null khi thành công, ngược lại là câu báo lỗi để hiện cho khách
@@ -1339,7 +1339,8 @@
         phoneNumber: String(lead.phone || "").trim(),
         email: tingeeCut(lead.email, 256),
         demand: tingeeCut(lead.demand, 1000),
-        source: tingeeSource(),
+        source: tingeeIsFacebook() ? "facebook-ads" : "other",
+        sourceOther: tingeeIsFacebook() ? undefined : "Website PayByBank",
         campaign: tingeeCampaign(),
         websiteUrl: lead.honeypot || undefined,
         captchaToken: lead.captchaToken,

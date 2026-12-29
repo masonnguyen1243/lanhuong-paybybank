@@ -1079,11 +1079,11 @@
         };
       };
 
-      // Quảng cáo Facebook/Instagram thì nguồn là Facebook Ads; còn lại để trống (web không xác định được nguồn)
+      // Lead luôn có nguồn: từ Facebook/Instagram là Facebook Ads, còn lại là Khác · Website PayByBank
       const resolveSource = (attr) =>
         attr.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(attr.utm_source || "")
-          ? "facebook-ads"
-          : undefined;
+          ? { source: "facebook-ads" }
+          : { source: "other", sourceOther: "Website PayByBank" };
 
       // Lỗi API trả về { statusCode, message } (message có thể là mảng khi sai dữ liệu)
       const readErrorMessage = async (response) => {
@@ -1276,7 +1276,7 @@
             phoneNumber: formData.phone,
             email: cut(formData.email, 256),
             demand: cut(demandText, 1000),
-            source: resolveSource(attr),
+            ...resolveSource(attr),
             campaign: buildCampaign(attr),
             captchaToken,
           };

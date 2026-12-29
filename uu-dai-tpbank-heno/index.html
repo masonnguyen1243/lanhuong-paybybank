@@ -6294,18 +6294,22 @@ Licensed under the SIL Open Font License, Version 1.1 — http://scripts.sil.org
           });
       }
 
-      // Ghi song song vào Google Sheet cũ (Apps Script) của trang TPBank để đối chiếu; không chờ kết quả
+      // Ghi vào Google Sheet (Apps Script) của trang TPBank, gửi song song với API lead. Trả về true khi đã gửi được (no-cors nên không đọc được phản hồi)
       var WEB_APP_URL =
         "https://script.google.com/macros/s/AKfycbw4537yZd-u3YXYpiZFXcTBdYyBsrjxGej9h0yGA64VCZXEoZeMNssGHe3b-2hUfTnbaw/exec";
       function sendToGoogleSheet(data) {
-        fetch(WEB_APP_URL, {
+        return fetch(WEB_APP_URL, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
-        }).catch(function (err) {
-          console.error("Lỗi ghi Google Sheet:", err);
-        });
+        }).then(
+          function () { return true; },
+          function (err) {
+            console.error("Lỗi ghi Google Sheet:", err);
+            return false;
+          },
+        );
       }
 
       // Gửi lead của trang TPBank về Tingee (và Google Sheet); prefix là "hero" hoặc "lead". Thành công mới chuyển sang
@@ -6320,7 +6324,7 @@ Licensed under the SIL Open Font License, Version 1.1 — http://scripts.sil.org
         }
         if (button.disabled) return;
         var captchaToken = LeadCaptcha.getToken(form);
-        if (LeadCaptcha.isEnabled && !captchaToken) {
+        if (LeadCaptcha.isPending(form)) {
           alert(LeadCaptcha.missingMessage);
           return;
         }
@@ -6345,19 +6349,20 @@ Licensed under the SIL Open Font License, Version 1.1 — http://scripts.sil.org
           .filter(Boolean)
           .join("\n");
 
-        // TẠM TẮT ghi Google Sheet trong lúc test (tránh dữ liệu rác); bỏ comment đoạn dưới để ghi song song lại
-        // sendToGoogleSheet({
-        //   name: get("name"),
-        //   phone: get("phone"),
-        //   email: "",
-        //   group: group ? group.options[group.selectedIndex].text.trim() : "",
-        //   demand: interests.join(", "),
-        // });
+        var sheetRequest = sendToGoogleSheet({
+          name: get("name"),
+          phone: get("phone"),
+          email: "",
+          group: group ? group.options[group.selectedIndex].text.trim() : "",
+          demand: interests.join(", "),
+        });
+        var leadRequest = tingeeSendLead({ name: get("name"), phone: get("phone"), demand: demand, captchaToken: captchaToken });
 
         var originalText = button.textContent;
         button.disabled = true;
         button.textContent = "Đang gửi...";
-        tingeeSendLead({ name: get("name"), phone: get("phone"), demand: demand, captchaToken: captchaToken }).then(function (error) {
+        // Đã vào Sheet là đã nhận được khách: API lead lỗi cũng không báo lỗi
+        sheetRequest.then(function (isSaved) { return isSaved ? null : leadRequest; }).then(function (error) {
           LeadCaptcha.reset(form);
           button.disabled = false;
           button.textContent = originalText;

@@ -1031,6 +1031,25 @@
       // Test ở UAT thì đổi sang https://uat-api.tingee.vn/v3-public-lead/register
       const TINGEE_LEAD_API_URL = "https://gateway.tingee.vn/v3-public-lead/register";
 
+      // Ghi vào Google Sheet (Apps Script), gửi song song với API lead. Trả về true khi đã gửi được (no-cors nên không đọc được phản hồi)
+      const WEB_APP_URL =
+        "https://script.google.com/macros/s/AKfycbzV9YlypE7b5GwpKezvKi_Otr9nMQxNWhigMiAJt_rdTqA6Vc01hZYibDR961-FXSLY/exec";
+      // Apps Script chỉ so 2 ô captcha trùng nhau; phép tính cộng đã thay bằng Turnstile nên điền sẵn
+      const SHEET_CAPTCHA_PLACEHOLDER = "10";
+      const sendToGoogleSheet = (row) =>
+        fetch(WEB_APP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(row),
+        }).then(
+          () => true,
+          (error) => {
+            console.error("Lỗi ghi Google Sheet:", error);
+            return false;
+          },
+        );
+
       // Cắt chuỗi theo giới hạn của API; rỗng thì bỏ trường
       const cut = (value, max) => {
         const _value = String(value || "").trim();
@@ -1077,6 +1096,21 @@
           if (message) return String(message);
         } catch (e) { }
         return "Không gửi được thông tin. Vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!";
+      };
+
+      // Gửi lead; trả null khi thành công, ngược lại là câu báo lỗi để hiện cho khách
+      const sendLead = async (payload) => {
+        try {
+          const response = await fetch(TINGEE_LEAD_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          return response.ok ? null : await readErrorMessage(response);
+        } catch (error) {
+          console.error("Lỗi gửi lead:", error);
+          return "Không gửi được thông tin. Vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!";
+        }
       };
 
       document.querySelectorAll("form").forEach((form) => {
@@ -1161,7 +1195,7 @@
         demandSelect.addEventListener("change", toggleOther);
         form.addEventListener("reset", () => setTimeout(toggleOther, 0));
 
-        form.addEventListener("submit", function (e) {
+        form.addEventListener("submit", async function (e) {
           e.preventDefault(); // Chặn load lại trang
 
           // Kiểm tra Honeypot
@@ -1182,7 +1216,7 @@
 
           // Kiểm tra kết quả Captcha
           const captchaToken = LeadCaptcha.getToken(form);
-          if (LeadCaptcha.isEnabled && !captchaToken) {
+          if (LeadCaptcha.isPending(form)) {
             showToast("error", "Chưa xác thực xong", LeadCaptcha.missingMessage);
             return;
           }
@@ -1222,6 +1256,8 @@
               demandSelect.value === "Khác"
                 ? "Khác: " + otherInput.value.trim()
                 : demandSelect.value,
+            demand_other:
+              demandSelect.value === "Khác" ? otherInput.value.trim() : "",
             form_position: form.closest(".hero") ? "hero" : "footer",
           };
 
@@ -1245,92 +1281,107 @@
             captchaToken,
           };
 
+          const sheetRow = {
+            event_id: leadEventId,
+            external_id: window.TG_EID || "",
+            name: formData.name,
+            company: formData.company,
+            position: formData.position,
+            phone: formData.phone,
+            email: formData.email,
+            demand: formData.demand,
+            demand_other: formData.demand_other,
+
+            // --- Attribution: biết lead đến từ campaign / adset / ad nào ---
+            utm_source: attr.utm_source || "",
+            utm_medium: attr.utm_medium || "",
+            utm_campaign: attr.utm_campaign || "",
+            utm_campaign_name: attr.utm_campaign_name || "",
+            utm_adset: attr.utm_adset || "",
+            utm_adset_name: attr.utm_adset_name || "",
+            utm_ad: attr.utm_ad || "",
+            utm_ad_name: attr.utm_ad_name || "",
+            fbclid: attr.fbclid || "",
+            landing_url: attr.landing_url || location.href,
+            first_seen: attr.first_seen || "",
+            referrer: document.referrer || "",
+            user_agent: navigator.userAgent,
+            form_position: formData.form_position,
+            submitted_at: new Date().toISOString(),
+            captcha_expected: SHEET_CAPTCHA_PLACEHOLDER,
+            captcha_answer: SHEET_CAPTCHA_PLACEHOLDER,
+            website_url_hp: "",
+          };
+
           const btn = form.querySelector(".form-submit");
           const originalText = btn.textContent;
           if (btn.disabled) return;
           btn.disabled = true;
           btn.textContent = "Đang gửi...";
 
-          const finish = () => {
-            btn.disabled = false;
-            btn.textContent = originalText;
-            LeadCaptcha.reset(form);
-          };
+          const sheetRequest = sendToGoogleSheet(sheetRow);
+          const leadRequest = sendLead(payload);
+          // Đã vào Sheet là đã nhận được khách: API lead lỗi cũng không báo lỗi
+          const error = (await sheetRequest) ? null : await leadRequest;
+          btn.disabled = false;
+          btn.textContent = originalText;
+          LeadCaptcha.reset(form);
+          if (error) {
+            showToast("error", "Gửi thông tin chưa thành công", error);
+            return;
+          }
+          showToast(
+            "success",
+            "Đăng ký thành công!",
+            "Chúng tôi sẽ liên hệ lại với bạn trong thời gian sớm nhất.",
+          );
+          form.reset();
+          initCaptcha();
 
-          fetch(TINGEE_LEAD_API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-            .then(async (response) => {
-              if (!response.ok) {
-                showToast("error", "Gửi thông tin chưa thành công", await readErrorMessage(response));
-                finish();
-                return;
-              }
-              showToast(
-                "success",
-                "Đăng ký thành công!",
-                "Chúng tôi sẽ liên hệ lại với bạn trong thời gian sớm nhất.",
-              );
-              form.reset();
-              initCaptcha();
-              finish();
+          // Track Lead event + Advanced Matching
+          if (typeof fbq === "function") {
+            // SĐT VN -> dạng 84xxxxxxxxx (bỏ +, khoảng trắng, số 0 đầu)
+            const normPhone = (p) => {
+              let d = (p || "").replace(/\D/g, "");
+              if (d.startsWith("00")) d = d.slice(2);
+              if (d.startsWith("0")) d = "84" + d.slice(1);
+              return d;
+            };
+            // Tên VN: chữ đầu = họ (ln), chữ cuối = tên (fn)
+            const parts = (formData.name || "")
+              .trim()
+              .toLowerCase()
+              .split(/\s+/)
+              .filter(Boolean);
 
-              // Track Lead event + Advanced Matching
-              if (typeof fbq === "function") {
-                // SĐT VN -> dạng 84xxxxxxxxx (bỏ +, khoảng trắng, số 0 đầu)
-                const normPhone = (p) => {
-                  let d = (p || "").replace(/\D/g, "");
-                  if (d.startsWith("00")) d = d.slice(2);
-                  if (d.startsWith("0")) d = "84" + d.slice(1);
-                  return d;
-                };
-                // Tên VN: chữ đầu = họ (ln), chữ cuối = tên (fn)
-                const parts = (formData.name || "")
-                  .trim()
-                  .toLowerCase()
-                  .split(/\s+/)
-                  .filter(Boolean);
-
-                const matchData = {
-                  em: (formData.email || "").trim().toLowerCase(),
-                  ph: normPhone(formData.phone),
-                  fn: parts.length ? parts[parts.length - 1] : "",
-                  ln: parts.length > 1 ? parts[0] : "",
-                  country: "vn",
-                  external_id: window.TG_EID || "",
-                };
-                Object.keys(matchData).forEach((k) => {
-                  if (!matchData[k]) delete matchData[k];
-                });
-
-                // Gọi lại init với dữ liệu khách -> Pixel tự chuẩn hoá + băm SHA-256
-                fbq("init", window.FB_PIXEL_ID, matchData);
-
-                // Custom data KHÔNG chứa thông tin cá nhân
-                fbq(
-                  "track",
-                  "Lead",
-                  {
-                    content_name: "Tingee Pay-By-Bank",
-                    content_category: "Website Lead Form",
-                    demand: formData.demandGroup,
-                    form_position: formData.form_position,
-                  },
-                  { eventID: leadEventId },
-                );
-              }
-            })
-            .catch((error) => {
-              console.error("Lỗi:", error);
-              showToast(
-                "error",
-                "Lỗi kết nối",
-                "Không gửi được thông tin. Vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!",
-              );
-              finish();
+            const matchData = {
+              em: (formData.email || "").trim().toLowerCase(),
+              ph: normPhone(formData.phone),
+              fn: parts.length ? parts[parts.length - 1] : "",
+              ln: parts.length > 1 ? parts[0] : "",
+              country: "vn",
+              external_id: window.TG_EID || "",
+            };
+            Object.keys(matchData).forEach((k) => {
+              if (!matchData[k]) delete matchData[k];
             });
+
+            // Gọi lại init với dữ liệu khách -> Pixel tự chuẩn hoá + băm SHA-256
+            fbq("init", window.FB_PIXEL_ID, matchData);
+
+            // Custom data KHÔNG chứa thông tin cá nhân
+            fbq(
+              "track",
+              "Lead",
+              {
+                content_name: "Tingee Pay-By-Bank",
+                content_category: "Website Lead Form",
+                demand: formData.demandGroup,
+                form_position: formData.form_position,
+              },
+              { eventID: leadEventId },
+            );
+          }
         });
       });
     </script>

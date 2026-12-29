@@ -1366,16 +1366,22 @@
         });
     }
 
-    // Ghi song song vào Google Sheet cũ (Apps Script) để đối chiếu; không chờ kết quả, lỗi cũng không ảnh hưởng gửi về Tingee
+    // Ghi vào Google Sheet (Apps Script), gửi song song với API lead. Trả về true khi đã gửi được (no-cors nên không đọc được phản hồi)
     const GOOGLE_SCRIPT_URL =
       "https://script.google.com/macros/s/AKfycbwltjDLC4isN8CAu67bWErH3OO9mpMASEaAIJoppqKcoqgvY4veiLzjwvgTjlsARtDvpg/exec";
     function sendToGoogleSheet(payload) {
-      fetch(GOOGLE_SCRIPT_URL, {
+      return fetch(GOOGLE_SCRIPT_URL, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      }).catch((err) => console.error("Lỗi ghi Google Sheet:", err));
+      }).then(
+        () => true,
+        (err) => {
+          console.error("Lỗi ghi Google Sheet:", err);
+          return false;
+        },
+      );
     }
 
     // 2. Gửi form đăng ký tư vấn về Tingee (và Google Sheet)
@@ -1397,7 +1403,7 @@
         const originalText = btn.textContent;
         if (btn.disabled) return;
         const captchaToken = LeadCaptcha.getToken(this);
-        if (LeadCaptcha.isEnabled && !captchaToken) {
+        if (LeadCaptcha.isPending(this)) {
           alert(LeadCaptcha.missingMessage);
           return;
         }
@@ -1420,22 +1426,21 @@
         btn.disabled = true;
         btn.textContent = "Đang gửi thông tin...";
 
-        // TẠM TẮT ghi Google Sheet trong lúc test (tránh dữ liệu rác); bỏ comment đoạn dưới để ghi song song lại
-        // // Bot (đã điền ô ẩn) thì không ghi Sheet
-        // if (!honeypot.value) {
-        //   sendToGoogleSheet({
-        //     timestamp: new Date().toLocaleString("vi-VN"),
-        //     product,
-        //     fullName: this.fullName.value.trim(),
-        //     phone: this.phone.value.trim(),
-        //     email: this.email.value.trim(),
-        //     company,
-        //     needType,
-        //     note,
-        //   });
-        // }
+        // Bot (đã điền ô ẩn) thì không ghi Sheet
+        const sheetRequest = honeypot.value
+          ? Promise.resolve(false)
+          : sendToGoogleSheet({
+              timestamp: new Date().toLocaleString("vi-VN"),
+              product,
+              fullName: this.fullName.value.trim(),
+              phone: this.phone.value.trim(),
+              email: this.email.value.trim(),
+              company,
+              needType,
+              note,
+            });
 
-        const error = await tingeeSendLead({
+        const leadRequest = tingeeSendLead({
           name: this.fullName.value,
           phone: this.phone.value,
           email: this.email.value,
@@ -1443,6 +1448,8 @@
           honeypot: honeypot.value,
           captchaToken,
         });
+        // Đã vào Sheet là đã nhận được khách: API lead lỗi cũng không báo lỗi
+        const error = (await sheetRequest) ? null : await leadRequest;
         LeadCaptcha.reset(this);
         if (error) {
           alert(error);

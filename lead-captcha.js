@@ -12,10 +12,14 @@
   var SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onLeadCaptchaLoad&render=explicit";
   // Widget "flexible" của Turnstile cần tối thiểu 300px, hẹp hơn thì dùng cỡ nhỏ
   var FLEXIBLE_MIN_WIDTH = 300;
+  // Quá thời gian này mà Cloudflare chưa tải xong thì coi như không dùng được
+  var LOAD_TIMEOUT_MS = 10000;
 
   var boxes = new Map();
   var widgetIds = new Map();
   var isScriptRequested = false;
+  var isScriptFailed = false;
+  var failedForms = new Set();
 
   function renderWidget(form) {
     if (!window.turnstile || widgetIds.has(form)) return;
@@ -28,6 +32,17 @@
         action: "lead",
         language: "vi",
         size: width && width < FLEXIBLE_MIN_WIDTH ? "compact" : "flexible",
+        callback: function () {
+          failedForms.delete(form);
+        },
+        "error-callback": function (code) {
+          console.error("Turnstile lỗi:", code);
+          failedForms.add(form);
+          return true;
+        },
+        "unsupported-callback": function () {
+          failedForms.add(form);
+        },
       }),
     );
   }
@@ -36,6 +51,7 @@
     if (isScriptRequested) return;
     isScriptRequested = true;
     window.onLeadCaptchaLoad = function () {
+      isScriptFailed = false;
       boxes.forEach(function (_box, form) {
         renderWidget(form);
       });
@@ -46,13 +62,16 @@
     script.onerror = function () {
       // Mạng chặn Cloudflare: cho tải lại ở lần bấm gửi sau
       isScriptRequested = false;
+      isScriptFailed = true;
       script.remove();
     };
+    setTimeout(function () {
+      if (!window.turnstile) isScriptFailed = true;
+    }, LOAD_TIMEOUT_MS);
     document.head.appendChild(script);
   }
 
   window.LeadCaptcha = {
-    isEnabled: !!SITE_KEY,
     missingMessage: "Vui lòng chờ xác thực chống robot hoàn tất rồi bấm gửi lại. Nếu vẫn không được, hãy gọi Tổng đài 1900 255 567!",
 
     /** Đặt widget ngay trước `anchor`; `oldCaptcha` (phép tính cộng) bị thay thế nên gỡ khỏi form */
@@ -73,6 +92,14 @@
       requestScript();
       var widgetId = widgetIds.get(form);
       return (widgetId !== undefined && window.turnstile.getResponse(widgetId)) || undefined;
+    },
+
+    /**
+     * Khách còn phải chờ / làm xác thực. Turnstile hỏng (mạng chặn, sai tên miền) thì cho gửi không kèm token: lead vẫn vào
+     * Google Sheet, còn gateway tự từ chối nếu đang bật captcha.
+     */
+    isPending: function (form) {
+      return !!SITE_KEY && !isScriptFailed && !failedForms.has(form) && !this.getToken(form);
     },
 
     /** Token chỉ dùng được một lần: gọi sau mỗi lần gửi, dù thành công hay lỗi */

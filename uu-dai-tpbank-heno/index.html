@@ -6254,6 +6254,12 @@ Licensed under the SIL Open Font License, Version 1.1 — http://scripts.sil.org
         };
       }
 
+      // Quảng cáo Facebook/Instagram thì nguồn là Facebook Ads; còn lại để trống (web không xác định được nguồn)
+      function tingeeSource() {
+        var a = TINGEE_AD_ATTR;
+        return a.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(a.utm_source || "") ? "facebook-ads" : undefined;
+      }
+
       // Gửi lead; resolve null khi thành công, ngược lại là câu báo lỗi để hiện cho khách
       function tingeeSendLead(lead) {
         var payload = {
@@ -6261,7 +6267,7 @@ Licensed under the SIL Open Font License, Version 1.1 — http://scripts.sil.org
           phoneNumber: String(lead.phone || "").trim(),
           email: tingeeCut(lead.email, 256),
           demand: tingeeCut(lead.demand, 1000),
-          source: "facebook-ads", // Trang chạy quảng cáo Facebook: mọi lead đều tính là lead ads
+          source: tingeeSource(),
           campaign: tingeeCampaign(),
           websiteUrl: lead.honeypot || undefined,
           captchaToken: lead.captchaToken,

@@ -1,5 +1,5 @@
 /**
- * Chống bot (Cloudflare Turnstile) cho các form gửi lead về Tingee, dùng chung cho cả 3 trang.
+ * Dùng chung cho các form gửi lead của cả 3 trang: chống bot (Cloudflare Turnstile) và ô số điện thoại 10 số (cuối file).
  *
  * Token do Cloudflare cấp và được gateway Tingee kiểm tra lại, bot gọi thẳng API không có token sẽ bị từ chối (phép tính
  * cộng trên form chỉ kiểm tra ở trình duyệt nên không chặn được).
@@ -108,4 +108,23 @@
       if (widgetId !== undefined) window.turnstile.reset(widgetId);
     },
   };
+})();
+
+/** Ô số điện thoại: chỉ nhận chữ số, đúng 10 số bắt đầu bằng 0. Dán / tự điền dạng +84 912 345 678 thì đổi về 0912345678 */
+(function () {
+  function normalize(value) {
+    return value
+      .replace(/\D/g, "")
+      .replace(/^(?:00)?840?(?=\d{9}$)/, "0")
+      .slice(0, 10);
+  }
+
+  document.querySelectorAll('input[type="tel"]').forEach(function (input) {
+    input.inputMode = "numeric";
+    input.addEventListener("input", function () {
+      var value = normalize(input.value);
+      if (value !== input.value) input.value = value;
+      input.setCustomValidity(!value || /^0\d{9}$/.test(value) ? "" : "Số điện thoại phải đủ 10 số và bắt đầu bằng số 0");
+    });
+  });
 })();

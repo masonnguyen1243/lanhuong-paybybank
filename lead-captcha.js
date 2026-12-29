@@ -1,0 +1,84 @@
+/**
+ * Chống bot (Cloudflare Turnstile) cho các form gửi lead về Tingee, dùng chung cho cả 3 trang.
+ *
+ * Token do Cloudflare cấp và được gateway Tingee kiểm tra lại, bot gọi thẳng API không có token sẽ bị từ chối (phép tính
+ * cộng trên form chỉ kiểm tra ở trình duyệt nên không chặn được).
+ *
+ * SITE_KEY: dùng ĐÚNG site key của BaaS Portal cùng môi trường với TINGEE_LEAD_API_URL (gateway chỉ có một
+ * TURNSTILE_SECRET_KEY), và thêm tên miền intro.paybybank.vn vào widget đó trên Cloudflare. Để trống: giữ phép tính cộng cũ.
+ */
+(function () {
+  var SITE_KEY = "0x4AAAAAAFs2D55f6nyIiNv_";
+  var SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onLeadCaptchaLoad&render=explicit";
+  // Widget "flexible" của Turnstile cần tối thiểu 300px, hẹp hơn thì dùng cỡ nhỏ
+  var FLEXIBLE_MIN_WIDTH = 300;
+
+  var boxes = new Map();
+  var widgetIds = new Map();
+  var isScriptRequested = false;
+
+  function renderWidget(form) {
+    if (!window.turnstile || widgetIds.has(form)) return;
+    var box = boxes.get(form);
+    var width = box.clientWidth;
+    widgetIds.set(
+      form,
+      window.turnstile.render(box, {
+        sitekey: SITE_KEY,
+        action: "lead",
+        language: "vi",
+        size: width && width < FLEXIBLE_MIN_WIDTH ? "compact" : "flexible",
+      }),
+    );
+  }
+
+  function requestScript() {
+    if (isScriptRequested) return;
+    isScriptRequested = true;
+    window.onLeadCaptchaLoad = function () {
+      boxes.forEach(function (_box, form) {
+        renderWidget(form);
+      });
+    };
+    var script = document.createElement("script");
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.onerror = function () {
+      // Mạng chặn Cloudflare: cho tải lại ở lần bấm gửi sau
+      isScriptRequested = false;
+      script.remove();
+    };
+    document.head.appendChild(script);
+  }
+
+  window.LeadCaptcha = {
+    isEnabled: !!SITE_KEY,
+    missingMessage: "Vui lòng chờ xác thực chống robot hoàn tất rồi bấm gửi lại. Nếu vẫn không được, hãy gọi Tổng đài 1900 255 567!",
+
+    /** Đặt widget ngay trước `anchor`; `oldCaptcha` (phép tính cộng) bị thay thế nên gỡ khỏi form */
+    mount: function (form, anchor, oldCaptcha) {
+      if (!SITE_KEY || boxes.has(form)) return;
+      var box = document.createElement("div");
+      box.style.cssText = "width: 100%; margin: 8px 0";
+      anchor.parentNode.insertBefore(box, anchor);
+      if (oldCaptcha) oldCaptcha.remove();
+      boxes.set(form, box);
+      requestScript();
+      renderWidget(form);
+    },
+
+    /** Token của form; undefined khi chưa bật hoặc khách chưa xác thực xong */
+    getToken: function (form) {
+      if (!SITE_KEY) return undefined;
+      requestScript();
+      var widgetId = widgetIds.get(form);
+      return (widgetId !== undefined && window.turnstile.getResponse(widgetId)) || undefined;
+    },
+
+    /** Token chỉ dùng được một lần: gọi sau mỗi lần gửi, dù thành công hay lỗi */
+    reset: function (form) {
+      var widgetId = widgetIds.get(form);
+      if (widgetId !== undefined) window.turnstile.reset(widgetId);
+    },
+  };
+})();

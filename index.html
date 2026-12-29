@@ -1015,6 +1015,7 @@
 
 </div>
 
+    <script src="./lead-captcha.js"></script>
     <script>
       // Scroll effect for navbar
       window.addEventListener("scroll", () => {
@@ -1026,9 +1027,57 @@
         }
       });
 
-      // THAY ĐƯỜNG DẪN WEB APP URL CỦA BẠN VÀO ĐÂY
-      const WEB_APP_URL =
-        "https://script.google.com/macros/s/AKfycbzV9YlypE7b5GwpKezvKi_Otr9nMQxNWhigMiAJt_rdTqA6Vc01hZYibDR961-FXSLY/exec";
+      // API nhận lead của Tingee: lead vào trang Quản lý lead (tự phân công, thống kê theo chiến dịch / nhóm quảng cáo).
+      // Test ở UAT thì đổi sang https://uat-api.tingee.vn/v3-public-lead/register
+      const TINGEE_LEAD_API_URL = "https://gateway.tingee.vn/v3-public-lead/register";
+
+      // Cắt chuỗi theo giới hạn của API; rỗng thì bỏ trường
+      const cut = (value, max) => {
+        const _value = String(value || "").trim();
+        return _value ? _value.slice(0, max) : undefined;
+      };
+
+      // Thông số quảng cáo (bắt ở <head>) theo đúng các trường lead của Tingee; không đến từ quảng cáo thì bỏ trống
+      // để lead không bị tính vào thống kê chiến dịch
+      const buildCampaign = (attr) => {
+        const hasAd = [
+          "utm_source", "utm_medium", "utm_campaign", "utm_campaign_name", "utm_adset",
+          "utm_adset_name", "utm_ad", "utm_ad_name", "fbclid",
+        ].some((key) => attr[key]);
+        if (!hasAd) return undefined;
+        return {
+          source: cut(attr.utm_source, 100),
+          medium: cut(attr.utm_medium, 100),
+          campaignId: cut(attr.utm_campaign, 100),
+          campaignName: cut(attr.utm_campaign_name, 255),
+          adGroupId: cut(attr.utm_adset, 100),
+          adGroupName: cut(attr.utm_adset_name, 255),
+          adId: cut(attr.utm_ad, 100),
+          adName: cut(attr.utm_ad_name, 255),
+          clickId: cut(attr.fbclid, 255),
+          landingPage: cut(attr.landing_url || location.href, 500),
+          referrer: cut(document.referrer, 500),
+        };
+      };
+
+      // Quảng cáo Facebook/Instagram thì nguồn là Facebook Ads; còn lại để trống (web không xác định được nguồn)
+      const resolveSource = (attr) =>
+        attr.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(attr.utm_source || "")
+          ? "facebook-ads"
+          : undefined;
+
+      // Lỗi API trả về { statusCode, message } (message có thể là mảng khi sai dữ liệu)
+      const readErrorMessage = async (response) => {
+        if (response.status === 429) {
+          return "Bạn đã gửi quá nhiều lần. Vui lòng thử lại sau ít phút.";
+        }
+        try {
+          const body = await response.json();
+          const message = Array.isArray(body?.message) ? body.message[0] : body?.message;
+          if (message) return String(message);
+        } catch (e) { }
+        return "Không gửi được thông tin. Vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!";
+      };
 
       document.querySelectorAll("form").forEach((form) => {
         // Toast Notification System
@@ -1081,6 +1130,9 @@
           }
         };
         initCaptcha();
+        // Turnstile (bật ở lead-captcha.js) thay cho phép tính cộng
+        const mathCaptcha = form.querySelector(".captcha-group");
+        LeadCaptcha.mount(form, mathCaptcha || form.querySelector(".form-submit"), mathCaptcha);
 
         // Thêm trường Honeypot ẩn (bot sẽ tự động điền trường này nhưng người dùng không thấy)
         const honeypot = document.createElement("input");
@@ -1129,12 +1181,17 @@
           }
 
           // Kiểm tra kết quả Captcha
+          const captchaToken = LeadCaptcha.getToken(form);
+          if (LeadCaptcha.isEnabled && !captchaToken) {
+            showToast("error", "Chưa xác thực xong", LeadCaptcha.missingMessage);
+            return;
+          }
           const expected = form.querySelector(
             'input[name="captcha_expected"]',
-          ).value;
+          )?.value;
           const answer = form.querySelector(
             'input[name="captcha_answer"]',
-          ).value;
+          )?.value;
           if (expected !== answer) {
             showToast(
               "error",
@@ -1154,57 +1211,63 @@
             "lead_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
 
           const formData = {
-            event_id: leadEventId,
-            external_id: window.TG_EID || "",
-            name: form.querySelector('input[name="name"]').value,
-            company: form.querySelector('input[name="company"]').value,
-            position: form.querySelector('input[name="position"]').value,
-            phone: form.querySelector('input[name="phone"]').value,
-            email: form.querySelector('input[name="email"]').value,
+            name: form.querySelector('input[name="name"]').value.trim(),
+            company: form.querySelector('input[name="company"]').value.trim(),
+            position: form.querySelector('input[name="position"]').value.trim(),
+            phone: form.querySelector('input[name="phone"]').value.trim(),
+            email: form.querySelector('input[name="email"]').value.trim(),
+            // Chỉ nhóm nhu cầu, không gồm chữ khách tự gõ (gửi cho Meta)
+            demandGroup: demandSelect.value,
             demand:
               demandSelect.value === "Khác"
                 ? "Khác: " + otherInput.value.trim()
                 : demandSelect.value,
-            demand_other:
-              demandSelect.value === "Khác" ? otherInput.value.trim() : "",
-
-            // --- Attribution: biết lead đến từ campaign / adset / ad nào ---
-            utm_source: attr.utm_source || "",
-            utm_medium: attr.utm_medium || "",
-            utm_campaign: attr.utm_campaign || "",
-            utm_campaign_name: attr.utm_campaign_name || "",
-            utm_adset: attr.utm_adset || "",
-            utm_adset_name: attr.utm_adset_name || "",
-            utm_ad: attr.utm_ad || "",
-            utm_ad_name: attr.utm_ad_name || "",
-            fbclid: attr.fbclid || "",
-            landing_url: attr.landing_url || location.href,
-            first_seen: attr.first_seen || "",
-            referrer: document.referrer || "",
-            user_agent: navigator.userAgent,
             form_position: form.closest(".hero") ? "hero" : "footer",
-            submitted_at: new Date().toISOString(),
+          };
 
-            // --- Gửi kèm để server kiểm tra lại (chống bot gọi thẳng API) ---
-            captcha_expected: expected,
-            captcha_answer: answer,
-            website_url_hp: form.querySelector('input[name="website_url_hp"]')
-              .value,
+          // Công ty, chức vụ không có trường riêng ở lead: ghi vào "Thông tin nhu cầu" để sales đọc được
+          const demandText = [
+            formData.demand && `Nhu cầu: ${formData.demand}`,
+            formData.company && `Công ty: ${formData.company}`,
+            formData.position && `Chức vụ: ${formData.position}`,
+            `Form: Pay-by-Bank (${formData.form_position === "hero" ? "đầu trang" : "cuối trang"})`,
+          ]
+            .filter(Boolean)
+            .join("\n");
+
+          const payload = {
+            name: cut(formData.name, 200),
+            phoneNumber: formData.phone,
+            email: cut(formData.email, 256),
+            demand: cut(demandText, 1000),
+            source: resolveSource(attr),
+            campaign: buildCampaign(attr),
+            captchaToken,
           };
 
           const btn = form.querySelector(".form-submit");
           const originalText = btn.textContent;
+          if (btn.disabled) return;
+          btn.disabled = true;
           btn.textContent = "Đang gửi...";
 
-          fetch(WEB_APP_URL, {
+          const finish = () => {
+            btn.disabled = false;
+            btn.textContent = originalText;
+            LeadCaptcha.reset(form);
+          };
+
+          fetch(TINGEE_LEAD_API_URL, {
             method: "POST",
-            mode: "no-cors",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(formData),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           })
-            .then(() => {
+            .then(async (response) => {
+              if (!response.ok) {
+                showToast("error", "Gửi thông tin chưa thành công", await readErrorMessage(response));
+                finish();
+                return;
+              }
               showToast(
                 "success",
                 "Đăng ký thành công!",
@@ -1212,7 +1275,7 @@
               );
               form.reset();
               initCaptcha();
-              btn.textContent = originalText;
+              finish();
 
               // Track Lead event + Advanced Matching
               if (typeof fbq === "function") {
@@ -1252,7 +1315,7 @@
                   {
                     content_name: "Tingee Pay-By-Bank",
                     content_category: "Website Lead Form",
-                    demand: demandSelect.value, // chỉ gửi nhóm nhu cầu, không gửi chữ khách tự gõ
+                    demand: formData.demandGroup,
                     form_position: formData.form_position,
                   },
                   { eventID: leadEventId },
@@ -1261,7 +1324,12 @@
             })
             .catch((error) => {
               console.error("Lỗi:", error);
-              btn.textContent = originalText;
+              showToast(
+                "error",
+                "Lỗi kết nối",
+                "Không gửi được thông tin. Vui lòng thử lại hoặc gọi Tổng đài 1900 255 567!",
+              );
+              finish();
             });
         });
       });

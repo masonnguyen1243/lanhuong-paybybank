@@ -1326,12 +1326,6 @@
       };
     }
 
-    // Lead luôn có nguồn: từ Facebook/Instagram là Facebook Ads, còn lại là Khác · Website PayByBank
-    function tingeeIsFacebook() {
-      var a = TINGEE_AD_ATTR;
-      return !!a.fbclid || /facebook|^fb$|meta|instagram|^ig$/i.test(a.utm_source || "");
-    }
-
     // Gửi lead; resolve null khi thành công, ngược lại là câu báo lỗi để hiện cho khách
     function tingeeSendLead(lead) {
       var payload = {
@@ -1339,8 +1333,7 @@
         phoneNumber: String(lead.phone || "").trim(),
         email: tingeeCut(lead.email, 256),
         demand: tingeeCut(lead.demand, 1000),
-        source: tingeeIsFacebook() ? "facebook-ads" : "other",
-        sourceOther: tingeeIsFacebook() ? undefined : "Website PayByBank",
+        source: "facebook-ads", // Trang chạy quảng cáo Facebook: mọi lead đều tính là lead ads
         campaign: tingeeCampaign(),
         websiteUrl: lead.honeypot || undefined,
         captchaToken: lead.captchaToken,
